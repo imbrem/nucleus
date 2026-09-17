@@ -29,9 +29,11 @@ rust_library(
     features = [
         "component-host",
         "default",
+        "parser",
     ],
     tests = [":covalence_lib_wasm-unit-test"],
     named_deps = {
+        "wasmparser": "nucleus//buck/cargo/production:wasmparser-0.254.0",
         "wasmtime": "nucleus//buck/cargo/production:wasmtime-48.0.1",
         "wasmtime_wasi": "nucleus//buck/cargo/production:wasmtime-wasi-48.0.1",
     },
@@ -64,8 +66,10 @@ rust_test(
     features = [
         "component-host",
         "default",
+        "parser",
     ],
     named_deps = {
+        "wasmparser": "nucleus//buck/cargo/production:wasmparser-0.254.0",
         "wasmtime": "nucleus//buck/cargo/production:wasmtime-48.0.1",
         "wasmtime_wasi": "nucleus//buck/cargo/production:wasmtime-wasi-48.0.1",
     },
