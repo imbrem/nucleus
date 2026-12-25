@@ -27,6 +27,26 @@ noncomputable def iValue {types depth}
     (bound : CBoundEnv depth) (expected : CPointed) : expected.carrier :=
   (cSem term.typing.certificate env bound expected).down
 
+/-- Evaluation depends on the intrinsic term, not the particular typing proof
+stored in its wrapper. -/
+theorem IEval.congr_tm {types depth}
+    {Γ : BoundCtx ClassicalSig types depth} {A : Ty ClassicalSig types}
+    {left right : InfinityTm ClassicalSig Γ A}
+    (shape : left.tm = right.tm) {env : CTypeEnv types}
+    {bound : CBoundEnv depth} {expected : CPointed}
+    {value : expected.carrier} (evaluation : IEval left env bound expected value) :
+    IEval right env bound expected value := by
+  have termsEqual : left = right := by
+    cases left with
+    | mk leftTm leftTyping =>
+      cases right with
+      | mk rightTm rightTyping =>
+        dsimp only at shape
+        subst rightTm
+        congr
+  cases termsEqual
+  exact evaluation
+
 theorem IEval.canonical {types depth}
     {Γ : BoundCtx ClassicalSig types depth} {A : Ty ClassicalSig types}
     (term : InfinityTm ClassicalSig Γ A) (env : CTypeEnv types)
@@ -267,11 +287,18 @@ theorem IEval.not_of_false {types : List Kind} {depth : Nat}
   simpa only [InfinityTm.not] using equality'
 
 /-- The equality-only conjunction macro computes Boolean conjunction. -/
-theorem IEval.and_value {types : List Kind} {depth : Nat}
+theorem IEval.andWithTruth_value {types : List Kind} {depth : Nat}
     {Γ : BoundCtx ClassicalSig types depth}
-    (left right : InfinityTm ClassicalSig Γ .boolTy)
+    (truthTerm left right : InfinityTm ClassicalSig Γ .boolTy)
     (env : CTypeEnv types) (bound : CBoundEnv depth)
     (leftValue rightValue : Bool)
+    (truthWeakened : ∀ f : (cSem
+      (CChecks.arr (types := types) CChecks.boolTy
+        (CChecks.arr CChecks.boolTy CChecks.boolTy)) env).carrier,
+      IEval (truthTerm.weaken (C := .arr .boolTy (.arr .boolTy .boolTy))) env
+        (extendCBoundEnv (cSem
+          (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
+          f bound) cBool true)
     (leftWeakened : ∀ f : (cSem
       (CChecks.arr (types := types) CChecks.boolTy
         (CChecks.arr CChecks.boolTy CChecks.boolTy)) env).carrier,
@@ -286,7 +313,7 @@ theorem IEval.and_value {types : List Kind} {depth : Nat}
         (extendCBoundEnv (cSem
           (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
           f bound) cBool rightValue) :
-    IEval (InfinityTm.and left right) env bound cBool
+    IEval (InfinityTm.andWithTruth truthTerm left right) env bound cBool
       (leftValue && rightValue) := by
   let functionTy : Ty ClassicalSig types :=
     .arr .boolTy (.arr .boolTy .boolTy)
@@ -321,7 +348,7 @@ theorem IEval.and_value {types : List Kind} {depth : Nat}
       (InfinityTm.lam (.arr .boolTy (.arr .boolTy .boolTy)) (by
         let f : InfinityTm ClassicalSig (extendBound functionTy Γ) functionTy :=
           InfinityTm.bv (.arr .boolTy (.arr .boolTy .boolTy)) 0 rfl
-        exact (f.app InfinityTm.truth).app InfinityTm.truth))
+        exact (f.app truthTerm.weaken).app truthTerm.weaken))
       env bound ⟨functionSemantic.carrier → Bool, fun _ => false⟩
       rhsFunction := by
     apply IEval.lam (.arr .boolTy (.arr .boolTy .boolTy)) _ cFunction .boolTy
@@ -334,11 +361,10 @@ theorem IEval.and_value {types : List Kind} {depth : Nat}
       apply IEval.bv _ 0 rfl env extended functionSemantic f
       exact extendCBoundEnv_zero functionSemantic f bound functionSemantic
         |>.trans (alignCValue_self functionSemantic f)
-    have trueEval : IEval (InfinityTm.truth (Γ := extendBound functionTy Γ))
-        env extended cBool true := IEval.boolean true env extended
-    have first := IEval.app fTm InfinityTm.truth .boolTy
+    have trueEval := truthWeakened f
+    have first := IEval.app fTm truthTerm.weaken .boolTy
       (.arr .boolTy .boolTy) env extended f true fEval trueEval
-    exact IEval.app (fTm.app InfinityTm.truth) InfinityTm.truth .boolTy .boolTy
+    exact IEval.app (fTm.app truthTerm.weaken) truthTerm.weaken .boolTy .boolTy
       env extended (f true) true first trueEval
   have equality := IEval.eq (.arr (.arr .boolTy (.arr .boolTy .boolTy)) .boolTy)
     _ _ (.arr cFunction .boolTy) env bound lhsFunction rhsFunction lhs rhs
@@ -364,6 +390,43 @@ theorem IEval.and_value {types : List Kind} {depth : Nat}
       simp [classicalEqBool, same]
   exact result ▸ equality
 
+theorem IEval.and_value {types : List Kind} {depth : Nat}
+    {Γ : BoundCtx ClassicalSig types depth}
+    (left right : InfinityTm ClassicalSig Γ .boolTy)
+    (env : CTypeEnv types) (bound : CBoundEnv depth)
+    (leftValue rightValue : Bool)
+    (leftWeakened : ∀ f : (cSem
+      (CChecks.arr (types := types) CChecks.boolTy
+        (CChecks.arr CChecks.boolTy CChecks.boolTy)) env).carrier,
+      IEval (left.weaken (C := .arr .boolTy (.arr .boolTy .boolTy))) env
+        (extendCBoundEnv (cSem
+          (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
+          f bound) cBool leftValue)
+    (rightWeakened : ∀ f : (cSem
+      (CChecks.arr (types := types) CChecks.boolTy
+        (CChecks.arr CChecks.boolTy CChecks.boolTy)) env).carrier,
+      IEval (right.weaken (C := .arr .boolTy (.arr .boolTy .boolTy))) env
+        (extendCBoundEnv (cSem
+          (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
+          f bound) cBool rightValue) :
+    IEval (InfinityTm.and left right) env bound cBool
+      (leftValue && rightValue) := by
+  apply IEval.andWithTruth_value InfinityTm.truth left right env bound
+    leftValue rightValue
+  · intro f
+    exact IEval.congr_tm
+      (left := InfinityTm.boolean true)
+      (right := InfinityTm.truth.weaken)
+      (by simp [InfinityTm.truth, InfinityTm.weaken,
+        InfinityTm.boolean, HolE.weaken, HolE.rename])
+      (IEval.boolean (Γ := extendBound
+        (.arr .boolTy (.arr .boolTy .boolTy)) Γ) true env
+        (extendCBoundEnv (cSem
+          (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
+          f bound))
+  · exact leftWeakened
+  · exact rightWeakened
+
 theorem IEval.and_of_true {types : List Kind} {depth : Nat}
     {Γ : BoundCtx ClassicalSig types depth}
     (left right : InfinityTm ClassicalSig Γ .boolTy)
@@ -383,68 +446,8 @@ theorem IEval.and_of_true {types : List Kind} {depth : Nat}
           (CChecks.arr CChecks.boolTy (CChecks.arr CChecks.boolTy CChecks.boolTy)) env)
           f bound) cBool true) :
     IEval (InfinityTm.and left right) env bound cBool true := by
-  let functionTy : Ty ClassicalSig types :=
-    .arr .boolTy (.arr .boolTy .boolTy)
-  let cFunction : CKinded functionTy :=
-    .arr .boolTy (.arr .boolTy .boolTy)
-  let functionSemantic : CPointed := cSem cFunction env
-  let resultFunction : functionSemantic.carrier → Bool := fun f => f true true
-  have lhs : IEval
-      (InfinityTm.lam (.arr (.boolTy) (.arr .boolTy .boolTy)) (by
-        let f : InfinityTm ClassicalSig (extendBound functionTy Γ) functionTy :=
-          InfinityTm.bv (.arr .boolTy (.arr .boolTy .boolTy)) 0 rfl
-        exact (f.app left.weaken).app right.weaken))
-      env bound ⟨functionSemantic.carrier → Bool, fun _ => false⟩
-      resultFunction := by
-    apply IEval.lam (.arr .boolTy (.arr .boolTy .boolTy)) _ cFunction .boolTy
-      env bound resultFunction
-    intro f
-    let extended := extendCBoundEnv functionSemantic f bound
-    let fTm : InfinityTm ClassicalSig (extendBound functionTy Γ) functionTy :=
-      InfinityTm.bv (.arr .boolTy (.arr .boolTy .boolTy)) 0 rfl
-    have fEval : IEval fTm env extended functionSemantic f := by
-      apply IEval.bv _ 0 rfl env extended functionSemantic f
-      exact extendCBoundEnv_zero functionSemantic f bound functionSemantic
-        |>.trans (alignCValue_self functionSemantic f)
-    have leftEval : IEval (left.weaken (C := functionTy)) env extended cBool true :=
-      leftWeakenedTrue f
-    have rightEval : IEval (right.weaken (C := functionTy)) env extended cBool true :=
-      rightWeakenedTrue f
-    have first := IEval.app fTm left.weaken .boolTy
-      (.arr .boolTy .boolTy) env extended f true fEval leftEval
-    have second := IEval.app (fTm.app left.weaken) right.weaken .boolTy .boolTy
-      env extended (f true) true first rightEval
-    exact second
-  have rhs : IEval
-      (InfinityTm.lam (.arr (.boolTy) (.arr .boolTy .boolTy)) (by
-        let f : InfinityTm ClassicalSig (extendBound functionTy Γ) functionTy :=
-          InfinityTm.bv (.arr .boolTy (.arr .boolTy .boolTy)) 0 rfl
-        exact (f.app InfinityTm.truth).app InfinityTm.truth))
-      env bound ⟨functionSemantic.carrier → Bool, fun _ => false⟩
-      resultFunction := by
-    apply IEval.lam (.arr .boolTy (.arr .boolTy .boolTy)) _ cFunction .boolTy
-      env bound resultFunction
-    intro f
-    let extended := extendCBoundEnv functionSemantic f bound
-    let fTm : InfinityTm ClassicalSig (extendBound functionTy Γ) functionTy :=
-      InfinityTm.bv (.arr .boolTy (.arr .boolTy .boolTy)) 0 rfl
-    have fEval : IEval fTm env extended functionSemantic f := by
-      apply IEval.bv _ 0 rfl env extended functionSemantic f
-      exact extendCBoundEnv_zero functionSemantic f bound functionSemantic
-        |>.trans (alignCValue_self functionSemantic f)
-    have trueEval : IEval (InfinityTm.truth (Γ := extendBound functionTy Γ))
-        env extended cBool true := IEval.boolean true env extended
-    have first := IEval.app fTm InfinityTm.truth .boolTy
-      (.arr .boolTy .boolTy) env extended f true fEval trueEval
-    exact IEval.app (fTm.app InfinityTm.truth) InfinityTm.truth .boolTy .boolTy
-      env extended (f true) true first trueEval
-  have equality := IEval.eq (.arr (.arr .boolTy (.arr .boolTy .boolTy)) .boolTy)
-    _ _ (.arr cFunction .boolTy) env bound resultFunction resultFunction lhs rhs
-  have same : classicalEqBool resultFunction resultFunction = true := by
-    simp [classicalEqBool]
-  have equality' : IEval (InfinityTm.and left right) env bound cBool true := by
-    exact same ▸ equality
-  exact equality'
+  simpa using IEval.and_value left right env bound true true
+    leftWeakenedTrue rightWeakenedTrue
 
 private theorem reflectsEquality_true
     (env : CTypeEnv [.star])

@@ -106,7 +106,12 @@ evaluates to: only the *type* context moves. -/
     (Empty.and left right).toIntrinsic =
       InfinityTm.and left.toIntrinsic right.toIntrinsic := by
   rw [InfinityTm.mk.injEq]
-  rfl
+  simp [Empty.and, Empty.andLegacy, InfinityTm.and,
+    InfinityTm.andWithTruth, InfinityTm.truth, InfinityTm.boolean,
+    InfinityTm.bv, InfinityTm.weaken, InfinityTm.app, InfinityTm.lam,
+    InfinityTm.eq,
+    Term.toIntrinsic, Term.eq, Term.lam, Term.app, Term.bv, Term.weaken,
+    Term.truth, Term.bool, HolE.weaken, HolE.rename]
 
 namespace Eval
 
