@@ -17,8 +17,105 @@ namespace Nucleus.Hol.Ethane.OneBased.Layout
 
 open Nucleus.Hol.Ethane.ClassicalMatrix
 open Nucleus.Hol.Ethane.OneBased
+open Nucleus.HolE
 
 set_option relaxedAutoImplicit true
+
+/-- Representation-only evidence for the exact six frozen natural roots.
+
+Unlike `FrozenNaturalPackageRows`, this structure stops before intrinsic HolE
+typing and semantic decoding.  It is therefore straightforward for generated
+proof automation to construct by reducing the committed arena, while still
+retaining no S-expression parser state or userspace name dictionary. -/
+structure FrozenNaturalSyntaxRows (resolve : Resolver) (arena : Arena) where
+  decoded : FrozenInit.arena? = some arena
+  carrierSyntax : EmptyTy
+  zeroSyntax : EmptyTm
+  successorSyntax : EmptyTm
+  carrierResolves : Resolves (coreResolver resolve) arena.holCore
+    FrozenInit.naturalCarrier (.family .star carrierSyntax)
+  zeroResolves : Resolves (coreResolver resolve) arena.holCore
+    FrozenInit.naturalZero (.term carrierSyntax zeroSyntax)
+  successorResolves : Resolves (coreResolver resolve) arena.holCore
+    FrozenInit.naturalSuccessor
+      (.term (.arr carrierSyntax carrierSyntax) successorSyntax)
+  successorInjective : ClosedAssertionAt resolve arena
+    FrozenInit.naturalSuccessorInjective
+  zeroNeSuccessor : ClosedAssertionAt resolve arena
+    FrozenInit.naturalZeroNeSuccessor
+  induction : ClosedAssertionAt resolve arena FrozenInit.naturalInduction
+
+namespace FrozenNaturalSyntaxRows
+
+/-- Checked arena validity supplies the deterministic denotation of the three
+declaration roots.  The only remaining package-specific work is to decode the
+three already identified Boolean theorem formulas. -/
+noncomputable def toDeclarationCertificate
+    {trusted : Arena → Prop} {resolve : Resolver} {arena : Arena}
+    (rows : FrozenNaturalSyntaxRows resolve arena)
+    (valid : arena.KernelValid trusted resolve
+      (closedEvaluationInterpretation resolve arena))
+    (ambientValuation : Valuation Ref)
+    (admitted : arena.ambientTheory.Admits (arena.ImportOk trusted resolve)
+      (arena.ImportSort resolve) ambientValuation) :
+    NaturalDeclarationCertificate resolve arena
+      (closedEvaluationInterpretation resolve arena) := by
+  let core := valid.coreKernel ambientValuation admitted
+  have carrierWellFormed :
+      Value.WellFormed (.family .star rows.carrierSyntax) :=
+    resolvedWellFormed core.valid rows.carrierResolves
+  let carrier := Classical.choose
+    (classicallyDenotesFamily_exists rows.carrierSyntax carrierWellFormed)
+  have carrierDenotes : ClassicallyDenotesFamily rows.carrierSyntax carrier :=
+    Classical.choose_spec
+      (classicallyDenotesFamily_exists rows.carrierSyntax carrierWellFormed)
+  have zeroWellFormed :
+      Value.WellFormed (.term rows.carrierSyntax rows.zeroSyntax) :=
+    resolvedWellFormed core.valid rows.zeroResolves
+  let zero := Classical.choose
+    (classicallyEvaluates_exists rows.zeroSyntax rows.carrierSyntax carrier
+      zeroWellFormed)
+  have zeroEvaluates :
+      ClassicallyEvaluates rows.zeroSyntax rows.carrierSyntax carrier zero :=
+    Classical.choose_spec
+      (classicallyEvaluates_exists rows.zeroSyntax rows.carrierSyntax carrier
+        zeroWellFormed)
+  have successorWellFormed : Value.WellFormed
+      (.term (.arr rows.carrierSyntax rows.carrierSyntax)
+        rows.successorSyntax) :=
+    resolvedWellFormed core.valid rows.successorResolves
+  let functionSpace : CPointed :=
+    ⟨carrier.carrier → carrier.carrier, fun _ => carrier.point⟩
+  let successor := Classical.choose
+    (classicallyEvaluates_exists rows.successorSyntax
+      (.arr rows.carrierSyntax rows.carrierSyntax) functionSpace
+      successorWellFormed)
+  have successorEvaluates : ClassicallyEvaluates rows.successorSyntax
+      (.arr rows.carrierSyntax rows.carrierSyntax) functionSpace successor :=
+    Classical.choose_spec
+      (classicallyEvaluates_exists rows.successorSyntax
+        (.arr rows.carrierSyntax rows.carrierSyntax) functionSpace
+        successorWellFormed)
+  exact {
+    agreement := closedEvaluationInterpretation_agrees resolve arena
+    carrierRef := FrozenInit.naturalCarrier
+    zeroRef := FrozenInit.naturalZero
+    successorRef := FrozenInit.naturalSuccessor
+    carrierSyntax := rows.carrierSyntax
+    zeroSyntax := rows.zeroSyntax
+    successorSyntax := rows.successorSyntax
+    carrier := carrier
+    zero := zero
+    successor := successor
+    carrierResolves := rows.carrierResolves
+    carrierDenotes := carrierDenotes
+    zeroResolves := rows.zeroResolves
+    zeroEvaluates := zeroEvaluates
+    successorResolves := rows.successorResolves
+    successorEvaluates := successorEvaluates
+  }
+
+end FrozenNaturalSyntaxRows
 
 /-- Non-vacuous representation certificate for the six frozen natural roots.
 Unlike `IntrinsicNaturalPackageCertificate`, this structure does not assume
