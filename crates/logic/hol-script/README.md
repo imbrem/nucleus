@@ -77,9 +77,16 @@ source-independent formal stack instead:
 - decodes the three canonical Peano laws; and
 - turns exact checked declaration and theorem rows into a `CNatModel`.
 
-The remaining mechanical bridge is to materialize those resolution and lowering
-witnesses for the frozen prefix. It should consume the canonical arena artifact
-and exact references, never source syntax or the userspace dictionary.
+The frozen prefix now has source-independent decoder, address, checked-prefix,
+root-resolution, theorem-row, and exact proposition-shape certificates. Those
+certificates consume only the canonical arena bytes and six pinned references;
+they never mention source syntax or the userspace dictionary.
+
+The remaining semantic bridge is deliberately narrower: prove once that the
+fixed opcode-free Boolean definitions used by compact `not`, `and`, and `imp`
+have their expected classical meanings, then apply those lemmas to the three
+certified Peano proposition shapes. That produces the final `CNatModel` without
+formalizing or trusting this language implementation.
 
 ## Representation policy
 

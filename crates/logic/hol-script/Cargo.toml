@@ -21,6 +21,7 @@ covalence-logic-hol = { path = "../hol" }
 covalence-logic-hol-derived = { path = "../hol-derived" }
 
 [dev-dependencies]
+covalence-lib-cbor = { path = "../../lib/cbor" }
 covalence-lib-json = { path = "../../lib/json" }
 
 [lints]

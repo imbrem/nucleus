@@ -117,6 +117,21 @@ where
     /// Kernels do not share the same deterministic initialization prefix.
     #[snafu(display("kernel init prefixes do not match"))]
     InitPrefixMismatch,
+    /// Kernels do not carry the same assumptions.
+    #[snafu(display("kernel assumptions do not match"))]
+    AssumptionsMismatch,
+    /// A transported theorem mentions syntax outside the shared prefix.
+    #[snafu(display("theorem references non-prefix row {reference:?}"))]
+    NonPrefixTheorem {
+        /// The first theorem reference outside the shared prefix.
+        reference: Ref,
+    },
+    /// A shared assumption mentions syntax outside the shared prefix.
+    #[snafu(display("kernel assumption references non-prefix row {reference:?}"))]
+    NonPrefixAssumption {
+        /// The first assumption reference outside the shared prefix.
+        reference: Ref,
+    },
     /// A constructor requires a particular row form.
     #[snafu(display("reference {reference:?} has tag {actual:?}, but {expected} was required"))]
     WrongForm {
@@ -1151,6 +1166,15 @@ impl Kernel {
         input: Ref,
         memo: &mut BTreeMap<Ref, (Ref, SynFactId)>,
     ) -> Result<(Ref, SynFactId), KernelError> {
+        // The init prefix is the authoritative macro vocabulary. Treat its
+        // definitions as atoms: recursively compacting a definition (for
+        // example the `and` used inside `or`) would destroy the exact
+        // application spine checked by the logical-lowering rule.
+        if usize::try_from(input.get()).is_ok_and(|index| index <= init.arena().len()) {
+            let fact = self.syn_refl(None, crate::SynRel::Syn, input)?;
+            memo.insert(input, (input, fact));
+            return Ok((input, fact));
+        }
         if let Some(&result) = memo.get(&input) {
             return Ok(result);
         }

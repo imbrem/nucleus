@@ -41,6 +41,7 @@
         { "$ref": "#/$defs/tyArr" },
         { "$ref": "#/$defs/tmFv" },
         { "$ref": "#/$defs/tmLam" },
+        { "$ref": "#/$defs/tmApp" },
         { "$ref": "#/$defs/tmEq" }
       ]
     },
@@ -99,6 +100,17 @@
         "function_ty": { "$ref": "#/$defs/name" },
         "binder": { "$ref": "#/$defs/name" },
         "body": { "$ref": "#/$defs/name" }
+      }
+    },
+    "tmApp": {
+      "type": "object",
+      "required": ["id", "tag", "function", "argument"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/name" },
+        "tag": { "const": "tm.app" },
+        "function": { "$ref": "#/$defs/name" },
+        "argument": { "$ref": "#/$defs/name" }
       }
     },
     "tmEq": {

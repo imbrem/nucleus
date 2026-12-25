@@ -6,6 +6,7 @@ import Nucleus.HolE.ClassicalApplicationRealization
 import Nucleus.HolE.ClassicalEmptyConnectiveRealization
 import Nucleus.HolE.ClassicalUniversalRealization
 import Nucleus.HolE.ClassicalNaturalLawRealization
+import Nucleus.HolE.ClassicalBuiltinRealization
 
 /-!
 # Semantic certificates for checked natural-number packages
@@ -28,6 +29,55 @@ open Nucleus.HolE.Infinity
 open Nucleus.HolE.Infinity.CNatModel
 
 set_option relaxedAutoImplicit true
+
+/-! ## Opcode-shaped Peano statements
+
+The Rust derived layer constructs the three Peano laws with compact logical
+opcodes.  Resolution expands those rows to applications of the fixed,
+opcode-free Boolean definitions in `Builtin.Init`; it does not beta-contract
+them.  These syntax builders describe that exact checked boundary.  They are
+not parser or elaborator semantics, and they add no trusted rule.
+-/
+
+namespace OpcodeNaturalLaw
+
+/-- The exact opcode expansion of successor injectivity. -/
+def successorInjective (xName yName : Nat) (A : EmptyTy)
+    (successor : EmptyTm) : EmptyTm :=
+  let x := Nucleus.Hol.Ethane.Expr.tmFv xName A
+  let y := Nucleus.Hol.Ethane.Expr.tmFv yName A
+  let premise := Nucleus.Hol.Ethane.Expr.eq A (.app successor x) (.app successor y)
+  let conclusion := Nucleus.Hol.Ethane.Expr.eq A x y
+  Nucleus.Hol.Ethane.Expr.forallTm xName A <|
+    Nucleus.Hol.Ethane.Expr.forallTm yName A <|
+    Nucleus.Hol.Ethane.Builtin.Op2.imp.lower premise conclusion
+
+/-- The exact opcode expansion of zero/successor separation. -/
+def zeroNeSuccessor (xName : Nat) (A : EmptyTy) (zero successor : EmptyTm) :
+    EmptyTm :=
+  let x := Nucleus.Hol.Ethane.Expr.tmFv xName A
+  let equality := Nucleus.Hol.Ethane.Expr.eq A zero (.app successor x)
+  Nucleus.Hol.Ethane.Expr.forallTm xName A <|
+    Nucleus.Hol.Ethane.Builtin.Op1.not.lower equality
+
+/-- The exact opcode expansion of the Boolean induction principle. -/
+def induction (predicateName xName : Nat) (A : EmptyTy)
+    (zero successor : EmptyTm) : EmptyTm :=
+  let predicateType := Nucleus.Hol.Ethane.Expr.arr A .boolTy
+  let predicate := Nucleus.Hol.Ethane.Expr.tmFv predicateName predicateType
+  let x := Nucleus.Hol.Ethane.Expr.tmFv xName A
+  let base := Nucleus.Hol.Ethane.Expr.app predicate zero
+  let stepPremise := Nucleus.Hol.Ethane.Expr.app predicate x
+  let successorX := Nucleus.Hol.Ethane.Expr.app successor x
+  let stepConclusion := Nucleus.Hol.Ethane.Expr.app predicate successorX
+  let step := Nucleus.Hol.Ethane.Expr.forallTm xName A <|
+    Nucleus.Hol.Ethane.Builtin.Op2.imp.lower stepPremise stepConclusion
+  let premise := Nucleus.Hol.Ethane.Builtin.Op2.and.lower base step
+  let conclusion := Nucleus.Hol.Ethane.Expr.forallTm xName A stepPremise
+  Nucleus.Hol.Ethane.Expr.forallTm predicateName predicateType <|
+    Nucleus.Hol.Ethane.Builtin.Op2.imp.lower premise conclusion
+
+end OpcodeNaturalLaw
 
 abbrev toClassicalTy (family : EmptyTy) : Nucleus.HolE.Named.Ty ClassicalSig :=
   family.toHolE
@@ -78,6 +128,53 @@ theorem ClassicallyEvaluates.value_unique
   subst rightTerm
   subst rightType
   exact leftRealizes.value_unique rightRealizes
+
+/-- Every well-formed closed family has its canonical deterministic classical
+denotation.  This extracts semantic data from checked HOL evidence; it does
+not run or trust a source-language type checker. -/
+theorem classicallyDenotesFamily_exists (family : EmptyTy)
+    (wellFormed : Value.WellFormed (.family .star family)) :
+    ∃ semantic, ClassicallyDenotesFamily family semantic := by
+  rcases wellFormed with
+    ⟨loweredFamily, loweredClassification, familyLowered,
+      classificationLowered, checking⟩
+  simp only [Nucleus.Hol.Ethane.Classification.lower] at classificationLowered
+  cases classificationLowered
+  let classical := checking.certificate
+  exact ⟨cSem classical emptyCTypeEnv, loweredFamily, classical,
+    familyLowered, rfl⟩
+
+/-- Every well-formed closed term has one deterministic classical value in
+any requested pointed carrier.  Type conversion is handled by `CRealizes`,
+so exact classifier syntax need not be smuggled in from userspace. -/
+theorem classicallyEvaluates_exists (term : EmptyTm) (type : EmptyTy)
+    (semantic : CPointed)
+    (wellFormed : Value.WellFormed (.term type term)) :
+    ∃ value : semantic.carrier, ClassicallyEvaluates term type semantic value := by
+  rcases wellFormed with
+    ⟨loweredTerm, loweredType, termLowered, typeLowered, typing⟩
+  let checking := typing.certificate
+  let value : semantic.carrier := (cDefSem checking emptyCTypeEnv
+    emptyCBoundEnv semantic).down
+  refine ⟨value, loweredTerm, loweredType, termLowered, typeLowered, ?_⟩
+  exact ⟨checking, rfl⟩
+
+/-- Resolution through a valid checked core always returns a logically
+well-formed value. -/
+theorem resolvedWellFormed
+    {resolve : Nucleus.Hol.Ethane.OneBased.Resolver}
+    {arena : Nucleus.Hol.Ethane.OneBased.Arena}
+    (valid : arena.KernelValid resolve)
+    {reference : Ref} {value : Value}
+    (resolved : Resolves resolve arena reference value) : value.WellFormed := by
+  have resolved' : Resolves resolve arena.withoutSyn reference value :=
+    (resolves_withoutSyn_iff resolve arena reference value).2 resolved
+  obtain ⟨row, found, _⟩ := resolved'.rowTag
+  obtain ⟨other, otherResolved, otherWellFormed⟩ :=
+    valid.definitions reference row found
+  have equal := Value.Resolves.value_unique resolved' otherResolved
+  cases equal
+  exact otherWellFormed
 
 /-- Truth of one closed, Boolean-valued Ethane expression in the deterministic
 classical HolE semantics. -/
@@ -345,6 +442,22 @@ structure IntrinsicAssertionAt (resolve : Resolver) (arena : Arena)
   lowered : Nucleus.HolE.Named.lowerTm (.nil : TyScope [])
     (.nil : TmScope ClassicalSig 0) (toClassicalTm expression) = some term.tm
 
+/-- Exact theorem-row evidence before choosing an intrinsic lowering.
+
+This is the smallest useful certificate emitted for a generated frozen arena:
+it identifies the closed Boolean syntax and premise-free theorem row, but
+grants no authority to the source parser, elaborator, or name dictionary.
+Package-specific semantic decoding can subsequently refine it to
+`IntrinsicAssertionAt` or `DecodedAssertion`. -/
+structure ClosedAssertionAt (resolve : Resolver) (arena : Arena)
+    (reference : Ref) where
+  expression : EmptyTm
+  fact : WireSequent
+  resolves : Resolves (coreResolver resolve) arena.holCore reference
+    (.term .boolTy expression)
+  member : fact ∈ arena.hol.thm
+  assertion : fact.semantic = Sequent.assert reference
+
 def IntrinsicAssertionAt.toAssertion {resolve : Resolver} {arena : Arena}
     {reference : Ref}
     {term : InfinityTm ClassicalSig
@@ -439,6 +552,74 @@ structure NaturalPackageCertificate (resolve : Resolver) (arena : Arena)
       P zero = true →
       (∀ x, P x = true → P (successor x) = true) →
       ∀ x, P x = true)
+
+/-- Checked denotation of the three natural declaration roots, before the
+three theorem formulas are decoded.  This is the semantic boundary reached
+solely from arena validity and exact resolution. -/
+structure NaturalDeclarationCertificate (resolve : Resolver) (arena : Arena)
+    (interpretation : PartialValuation Ref) where
+  agreement : HolEvaluationAgrees resolve arena interpretation
+  carrierRef : Ref
+  zeroRef : Ref
+  successorRef : Ref
+  carrierSyntax : EmptyTy
+  zeroSyntax : EmptyTm
+  successorSyntax : EmptyTm
+  carrier : CPointed
+  zero : carrier.carrier
+  successor : carrier.carrier → carrier.carrier
+  carrierResolves :
+    Resolves (coreResolver resolve) arena.holCore carrierRef
+      (.family .star carrierSyntax)
+  carrierDenotes : ClassicallyDenotesFamily carrierSyntax carrier
+  zeroResolves :
+    Resolves (coreResolver resolve) arena.holCore zeroRef
+      (.term carrierSyntax zeroSyntax)
+  zeroEvaluates : ClassicallyEvaluates zeroSyntax carrierSyntax carrier zero
+  successorResolves :
+    Resolves (coreResolver resolve) arena.holCore successorRef
+      (.term (.arr carrierSyntax carrierSyntax) successorSyntax)
+  successorEvaluates :
+    ClassicallyEvaluates successorSyntax (.arr carrierSyntax carrierSyntax)
+      ⟨carrier.carrier → carrier.carrier, fun _ => carrier.point⟩ successor
+
+namespace NaturalDeclarationCertificate
+
+/-- Attach the three independently decoded laws to complete a natural package
+certificate. -/
+def withLaws
+    (declaration : NaturalDeclarationCertificate resolve arena interpretation)
+    (successorInjective : DecodedAssertion resolve arena
+      (Function.Injective declaration.successor))
+    (zeroNeSuccessor : DecodedAssertion resolve arena
+      (∀ x, declaration.zero ≠ declaration.successor x))
+    (induction : DecodedAssertion resolve arena
+      (∀ P : declaration.carrier.carrier → Bool,
+        P declaration.zero = true →
+        (∀ x, P x = true → P (declaration.successor x) = true) →
+        ∀ x, P x = true)) :
+    NaturalPackageCertificate resolve arena interpretation where
+  agreement := declaration.agreement
+  carrierRef := declaration.carrierRef
+  zeroRef := declaration.zeroRef
+  successorRef := declaration.successorRef
+  carrierSyntax := declaration.carrierSyntax
+  zeroSyntax := declaration.zeroSyntax
+  successorSyntax := declaration.successorSyntax
+  carrier := declaration.carrier
+  zero := declaration.zero
+  successor := declaration.successor
+  carrierResolves := declaration.carrierResolves
+  carrierDenotes := declaration.carrierDenotes
+  zeroResolves := declaration.zeroResolves
+  zeroEvaluates := declaration.zeroEvaluates
+  successorResolves := declaration.successorResolves
+  successorEvaluates := declaration.successorEvaluates
+  successorInjective := successorInjective
+  zeroNeSuccessor := zeroNeSuccessor
+  induction := induction
+
+end NaturalDeclarationCertificate
 
 /-- Representation-complete certificate for the canonical checked Peano
 terms.  A userspace compiler may discover these references, but this evidence

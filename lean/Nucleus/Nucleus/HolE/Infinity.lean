@@ -70,17 +70,24 @@ def existsTm (hA : Kinded A) (body : InfinityTm Sig (extendBound A Γ) .boolTy) 
 def not (proposition : InfinityTm Sig Γ .boolTy) : InfinityTm Sig Γ .boolTy :=
   eq .boolTy proposition falsehood
 
-/-- The standard equality-only HOL definition of conjunction. -/
-def and (left right : InfinityTm Sig Γ .boolTy) : InfinityTm Sig Γ .boolTy := by
+/-- The standard extensional conjunction construction, parameterized by a
+term denoting truth.  This lets opcode-free init slices use their own raw
+definition of truth without changing the logical construction. -/
+def andWithTruth (truthTerm left right : InfinityTm Sig Γ .boolTy) :
+    InfinityTm Sig Γ .boolTy := by
   let functionTy : Ty Sig types := .arr .boolTy (.arr .boolTy .boolTy)
   let hFunction : Kinded functionTy := .arr .boolTy (.arr .boolTy .boolTy)
   let f : InfinityTm Sig (extendBound functionTy Γ) functionTy := bv hFunction 0 rfl
   let lhsBody := (f.app left.weaken).app right.weaken
   let lhs := lam hFunction lhsBody
-  let trueInExtended : InfinityTm Sig (extendBound functionTy Γ) .boolTy := truth
+  let trueInExtended := truthTerm.weaken (C := functionTy)
   let rhsBody := (f.app trueInExtended).app trueInExtended
   let rhs := lam hFunction rhsBody
   exact eq (.arr hFunction .boolTy) lhs rhs
+
+/-- The standard equality-only HOL definition of conjunction. -/
+def and (left right : InfinityTm Sig Γ .boolTy) : InfinityTm Sig Γ .boolTy :=
+  andWithTruth truth left right
 
 end InfinityTm
 

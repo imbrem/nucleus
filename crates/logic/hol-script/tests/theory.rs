@@ -607,21 +607,21 @@ fn projected_init_slice_has_stable_natural_semantic_identity() {
     let slice = compile_init_slice(&init).expect("projected slice");
     let naturals = slice.naturals();
 
-    assert_eq!(slice.prefix().len(), 1_331);
+    assert_eq!(slice.prefix().len(), 1_343);
     assert_eq!(
         slice.prefix().addr().as_bytes(),
         &[
-            0x08, 0xb5, 0x77, 0x10, 0x99, 0x51, 0x88, 0x7e, 0x8a, 0xcc, 0xa5, 0xa3, 0x03, 0x9d,
-            0x7e, 0x0d, 0x1a, 0x32, 0x4f, 0x1b, 0x0a, 0xad, 0x02, 0xda, 0x12, 0x09, 0x93, 0xbc,
-            0xef, 0xf1, 0x89, 0x53,
+            0x8f, 0x69, 0x7b, 0xca, 0x38, 0x78, 0x90, 0x1d, 0x85, 0x6b, 0x2f, 0xcf, 0x8d, 0xb7,
+            0x35, 0x3f, 0x27, 0x59, 0x6b, 0xdb, 0x1b, 0xb4, 0x24, 0x8f, 0xc6, 0x88, 0x93, 0x3c,
+            0xfe, 0xdc, 0x73, 0x89,
         ],
     );
-    assert_eq!(naturals.ty.get(), 433);
-    assert_eq!(naturals.zero.get(), 502);
-    assert_eq!(naturals.succ.get(), 517);
-    assert_eq!(naturals.induction.get(), 654);
-    assert_eq!(naturals.succ_injective.get(), 783);
-    assert_eq!(naturals.zero_ne_succ.get(), 793);
+    assert_eq!(naturals.ty.get(), 445);
+    assert_eq!(naturals.zero.get(), 514);
+    assert_eq!(naturals.succ.get(), 529);
+    assert_eq!(naturals.induction.get(), 666);
+    assert_eq!(naturals.succ_injective.get(), 795);
+    assert_eq!(naturals.zero_ne_succ.get(), 805);
 }
 
 #[test]

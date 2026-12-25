@@ -116,6 +116,7 @@ namespace Init
 
 def boolToBool : Ty Sig Nat := .arr .boolTy .boolTy
 def boolToBoolToBool : Ty Sig Nat := .arr .boolTy boolToBool
+def boolBinopToBool : Ty Sig Nat := .arr boolToBoolToBool .boolTy
 
 def truth : Tm Sig Nat :=
   let x : Tm Sig Nat := .tmFv 0 .boolTy
@@ -135,19 +136,22 @@ def not : Tm Sig Nat :=
 def and : Tm Sig Nat :=
   let p : Tm Sig Nat := .tmFv 4 .boolTy
   let q : Tm Sig Nat := .tmFv 5 .boolTy
-  let body : Tm Sig Nat := .eq .boolTy (.eq .boolTy p q) q
+  let f : Tm Sig Nat := .tmFv 10 boolToBoolToBool
+  let lhs : Tm Sig Nat := .lam 10 boolToBoolToBool (.app (.app f p) q)
+  let rhs : Tm Sig Nat := .lam 10 boolToBoolToBool (.app (.app f truth) truth)
+  let body : Tm Sig Nat := .eq boolBinopToBool lhs rhs
   .lam 4 .boolTy (.lam 5 .boolTy body)
 
 def or : Tm Sig Nat :=
   let p : Tm Sig Nat := .tmFv 6 .boolTy
   let q : Tm Sig Nat := .tmFv 7 .boolTy
-  let body : Tm Sig Nat := .eq .boolTy (.eq .boolTy p q) p
+  let body : Tm Sig Nat := .app not (.app (.app and (.app not p)) (.app not q))
   .lam 6 .boolTy (.lam 7 .boolTy body)
 
 def imp : Tm Sig Nat :=
   let p : Tm Sig Nat := .tmFv 8 .boolTy
   let q : Tm Sig Nat := .tmFv 9 .boolTy
-  let body : Tm Sig Nat := .eq .boolTy (.eq .boolTy p truth) q
+  let body : Tm Sig Nat := .app not (.app (.app and p) (.app not q))
   .lam 8 .boolTy (.lam 9 .boolTy body)
 
 end Init

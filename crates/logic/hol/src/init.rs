@@ -97,6 +97,9 @@ pub enum RawNode {
         binder: String,
         body: String,
     },
+    /// Term application.
+    #[serde(rename = "tm.app")]
+    TmApp { function: String, argument: String },
     /// Object-language equality.
     #[serde(rename = "tm.eq")]
     TmEq {
@@ -287,6 +290,9 @@ pub fn compile(manifest: &Manifest) -> Result<Compiled, CompileError> {
                     resolve(binder, &mut used)?,
                     resolve(body, &mut used)?,
                 ),
+                RawNode::TmApp { function, argument } => {
+                    kernel.app(resolve(function, &mut used)?, resolve(argument, &mut used)?)
+                }
                 RawNode::TmEq {
                     bool_ty,
                     left,
@@ -360,6 +366,7 @@ mod tests {
                 "bool",
                 "bool->bool",
                 "bool->bool->bool",
+                "bool-binop->bool",
                 "false",
                 "imp",
                 "not",
@@ -368,29 +375,29 @@ mod tests {
                 "true",
             ]
         );
-        assert_eq!(first.arena().len(), 33);
+        assert_eq!(first.arena().len(), 45);
         assert_eq!(first.get("star"), Ref::new(1));
         assert_eq!(first.get("bool"), Ref::new(2));
         assert_eq!(first.get("bool->bool"), Ref::new(3));
         assert_eq!(first.get("bool->bool->bool"), Ref::new(4));
-        assert_eq!(first.get("true"), Ref::new(7));
-        assert_eq!(first.get("false"), Ref::new(12));
-        assert_eq!(first.get("not"), Ref::new(15));
-        assert_eq!(first.get("and"), Ref::new(21));
-        assert_eq!(first.get("or"), Ref::new(27));
-        assert_eq!(first.get("imp"), Ref::new(33));
+        assert_eq!(first.get("true"), Ref::new(8));
+        assert_eq!(first.get("false"), Ref::new(13));
+        assert_eq!(first.get("not"), Ref::new(16));
+        assert_eq!(first.get("and"), Ref::new(28));
+        assert_eq!(first.get("or"), Ref::new(37));
+        assert_eq!(first.get("imp"), Ref::new(45));
 
         let mut bytes = Vec::new();
         wire::serialize(first.arena(), &mut bytes).unwrap();
         assert_eq!(wire::deserialize(bytes.as_slice()).unwrap(), *first.arena());
         assert_eq!(
             first.arena().addr(),
-            O256::from_hex("f8c65ffe8817adda472f44bfa039738351b88524abaf9f9d798c6cef714ac964")
+            O256::from_hex("de8742551e02e6a5f5d5b0eed516e909032448810f821419eee6654c82891e89")
                 .unwrap()
         );
         assert_eq!(
             first.manifest_addr(),
-            O256::from_hex("ae74e6a0bc7efe384c699afbc805822a9fe145e6f04366145923b071d41888d0")
+            O256::from_hex("f30e720e339ceaaee8039d91b8aed4649d309e13e408b65526fbdbc1648736d4")
                 .unwrap()
         );
     }
@@ -433,7 +440,12 @@ mod tests {
         assert_eq!(destination.len(), original_len);
 
         let mut arena_changed = manifest;
-        let RawNode::TmFv { name, .. } = &mut arena_changed.declarations[4].body[0].node else {
+        let truth = arena_changed
+            .declarations
+            .iter_mut()
+            .find(|declaration| declaration.name == "true")
+            .expect("fixture has true");
+        let RawNode::TmFv { name, .. } = &mut truth.body[0].node else {
             panic!("fixture row must be a free variable");
         };
         *name += 1;

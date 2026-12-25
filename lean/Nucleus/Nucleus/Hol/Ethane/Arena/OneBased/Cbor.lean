@@ -16,16 +16,16 @@ namespace Nucleus.Hol.Ethane.OneBased.Cbor
 
 open Nucleus
 
-private def text (value : String) : Nucleus.Cbor := .primitive (.text value)
-private def unsigned (value : UInt64) : Nucleus.Cbor :=
+def text (value : String) : Nucleus.Cbor := .primitive (.text value)
+def unsigned (value : UInt64) : Nucleus.Cbor :=
   .primitive (.integer (.unsigned value))
-private def bool : Bool → Nucleus.Cbor
+def bool : Bool → Nucleus.Cbor
   | false => .primitive .false
   | true => .primitive .true
-private def null : Nucleus.Cbor := .primitive .null
-private def array (values : List Nucleus.Cbor) : Nucleus.Cbor :=
+def null : Nucleus.Cbor := .primitive .null
+def array (values : List Nucleus.Cbor) : Nucleus.Cbor :=
   Nucleus.Cbor.arrayOfList values
-private def object (fields : List (String × Nucleus.Cbor)) : Nucleus.Cbor :=
+def object (fields : List (String × Nucleus.Cbor)) : Nucleus.Cbor :=
   Nucleus.Cbor.textMapOfList fields
 
 @[simp] private theorem unsigned_ne_null (value : UInt64) :
@@ -79,13 +79,16 @@ private theorem traverse_encode (encode : α → Nucleus.Cbor)
   | nil => rfl
   | cons value values ih => simp [traverse, roundtrip, ih]
 
-private def encodeRef (reference : Ref) : Nucleus.Cbor := unsigned reference.value
+def encodeRef (reference : Ref) : Nucleus.Cbor := unsigned reference.value
+
+theorem encodeRef_eq (reference : Ref) :
+    encodeRef reference = .primitive (.integer (.unsigned reference.value)) := rfl
 private def decodeRef? (value : Nucleus.Cbor) : Option Ref := do
   Ref.ofUInt64? (← asUnsigned? value)
-private def encodeImportId (source : ImportId) : Nucleus.Cbor := unsigned source.value
+def encodeImportId (source : ImportId) : Nucleus.Cbor := unsigned source.value
 private def decodeImportId? (value : Nucleus.Cbor) : Option ImportId := do
   ImportId.ofUInt64? (← asUnsigned? value)
-private def encodeSynFactId (id : SynFactId) : Nucleus.Cbor := unsigned id.value
+def encodeSynFactId (id : SynFactId) : Nucleus.Cbor := unsigned id.value
 private def decodeSynFactId? (value : Nucleus.Cbor) : Option SynFactId := do
   SynFactId.ofUInt64? (← asUnsigned? value)
 
@@ -132,7 +135,7 @@ private def decodeSynFactId? (value : Nucleus.Cbor) : Option SynFactId := do
   change SynFactId.ofUInt64? (UInt64.ofNat (SynFactId.maxInclusive + 1)) = none
   exact SynFactId.ofUInt64?_aboveMax
 
-private def optional (name : String) : Option Nucleus.Cbor → List (String × Nucleus.Cbor)
+def optional (name : String) : Option Nucleus.Cbor → List (String × Nucleus.Cbor)
   | none => []
   | some value => [(name, value)]
 
@@ -203,7 +206,7 @@ private def decodeList (decode : Nucleus.Cbor → Option α)
       (some (array [encodeRef left, encodeRef right])) = some (some [left, right]) := by
   simpa using decodeOptional_encodedRefList [left, right]
 
-private def encodeSynRel : SynRel → Nucleus.Cbor
+def encodeSynRel : SynRel → Nucleus.Cbor
   | .syn => text "syn"
   | .alpha => text "alpha"
   | .conv => text "conv"
@@ -219,7 +222,7 @@ private def decodeSynRel? (value : Nucleus.Cbor) : Option SynRel := do
     decodeSynRel? (encodeSynRel relation) = some relation := by
   cases relation <;> rfl
 
-private def encodeSynFact (fact : SynFact) : Nucleus.Cbor := object <|
+def encodeSynFact (fact : SynFact) : Nucleus.Cbor := object <|
   [("in", encodeRef fact.input), ("out", encodeRef fact.output),
     ("rel", encodeSynRel fact.rel)] ++
     optional "val" (fact.val.map encodeRef) ++
@@ -234,7 +237,7 @@ private def decodeSynFact? (value : Nucleus.Cbor) : Option SynFact := do
   let output ← decodeRef? (← required? "out" fields)
   return { rel, var, val, input, output }
 
-private def encodeSynFree (free : SynFree) : Nucleus.Cbor :=
+def encodeSynFree (free : SynFree) : Nucleus.Cbor :=
   object [("next", free.next.map encodeSynFactId |>.getD null)]
 
 private def decodeSynFree? (value : Nucleus.Cbor) : Option SynFree := do
@@ -300,7 +303,7 @@ def decodeSynSlot? (value : Nucleus.Cbor) : Option SynSlot :=
     decodeList decodeSynSlot? (array (slots.map encodeSynSlot)) = some slots := by
   simp [decodeList, array]
 
-private def encodeValue : detail.Value → Nucleus.Cbor
+def encodeValue : detail.Value → Nucleus.Cbor
   | .nat value => unsigned value
   | .bool value => bool value
 
@@ -352,7 +355,7 @@ private def decodeValue? (tag : Tag) (value : Nucleus.Cbor) : Option detail.Valu
       some (some (.nat value)) := by
   simp [decodeOptional, decodeValue?]
 
-private def encodeTag (tag : Tag) : Nucleus.Cbor := text tag.name
+def encodeTag (tag : Tag) : Nucleus.Cbor := text tag.name
 private def decodeTag? (value : Nucleus.Cbor) : Option Tag := do
   Tag.ofName? (← asText? value)
 
@@ -363,7 +366,7 @@ private def decodeTag? (value : Nucleus.Cbor) : Option Tag := do
   | ty tag => cases tag <;> rfl
   | tm tag => cases tag <;> rfl
 
-private def rowFields (view : detail.RowView) : List (String × Nucleus.Cbor) :=
+def rowFields (view : detail.RowView) : List (String × Nucleus.Cbor) :=
   optional "ix" (view.ix.map encodeRef) ++
     optional "ixs" (view.ixs.map fun values => array (values.map encodeRef)) ++
     optional "src" (view.src.map encodeImportId) ++
@@ -399,7 +402,7 @@ def decodeExpr? (value : Nucleus.Cbor) : Option detail.Expr := do
   let _ ← fields? ["tag", "ixs", "val", "src", "ix"] value
   return (← decodeRow? value).expr
 
-private def encodeMeta : Meta → Nucleus.Cbor
+def encodeMeta : Meta → Nucleus.Cbor
   | .valid source => object [
       ("tag", text "meta.valid"),
       ("src", encodeImportId source)]
@@ -432,7 +435,7 @@ private def bytesOfO256 (value : O256) : Bytes := ⟨value.bytes.toByteArray⟩
 private def o256OfBytes? (value : Bytes) : Option O256 :=
   O256.ofList? value.data.data.toList
 
-private def encodeLink (link : Link) : Nucleus.Cbor := object [
+def encodeLink (link : Link) : Nucleus.Cbor := object [
   ("tag", text "link"),
   ("format", text "cbor"),
   ("blake3", .primitive (.bytes (bytesOfO256 link.blake3)))]
@@ -500,7 +503,7 @@ theorem decodeExpr?_reject_sort_null :
     decodeExpr? (object [("tag", text "kind.star"), ("sort", null)]) = none := by
   simp [decodeExpr?, fields?, object]
 
-private def encodeColumnCell (value : Option Ref) : Nucleus.Cbor :=
+def encodeColumnCell (value : Option Ref) : Nucleus.Cbor :=
   value.map encodeRef |>.getD null
 
 private def decodeColumnCell? (value : Nucleus.Cbor) : Option (Option Ref) :=
@@ -512,7 +515,7 @@ private def decodeColumnCell? (value : Nucleus.Cbor) : Option (Option Ref) :=
   | none => rfl
   | some reference => simp [decodeColumnCell?, encodeColumnCell]
 
-private def encodeColumn (column : Column Ref) : Nucleus.Cbor :=
+def encodeColumn (column : Column Ref) : Nucleus.Cbor :=
   array (column.map encodeColumnCell)
 
 private def decodeColumn? (value : Nucleus.Cbor) : Option (Column Ref) :=
