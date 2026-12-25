@@ -117,6 +117,21 @@ where
     /// Kernels do not share the same deterministic initialization prefix.
     #[snafu(display("kernel init prefixes do not match"))]
     InitPrefixMismatch,
+    /// Kernels do not carry the same assumptions.
+    #[snafu(display("kernel assumptions do not match"))]
+    AssumptionsMismatch,
+    /// A transported theorem mentions syntax outside the shared prefix.
+    #[snafu(display("theorem references non-prefix row {reference:?}"))]
+    NonPrefixTheorem {
+        /// The first theorem reference outside the shared prefix.
+        reference: Ref,
+    },
+    /// A shared assumption mentions syntax outside the shared prefix.
+    #[snafu(display("kernel assumption references non-prefix row {reference:?}"))]
+    NonPrefixAssumption {
+        /// The first assumption reference outside the shared prefix.
+        reference: Ref,
+    },
     /// A constructor requires a particular row form.
     #[snafu(display("reference {reference:?} has tag {actual:?}, but {expected} was required"))]
     WrongForm {

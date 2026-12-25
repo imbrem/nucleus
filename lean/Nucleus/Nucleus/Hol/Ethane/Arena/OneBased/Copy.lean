@@ -1,4 +1,4 @@
-import Nucleus.Hol.Ethane.Arena.OneBased.Kernel
+import Nucleus.Hol.Ethane.Arena.OneBased.PrefixTheoremTransport
 
 /-!
 # Cross-kernel term-copy contract

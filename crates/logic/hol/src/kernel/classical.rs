@@ -1209,6 +1209,84 @@ impl Kernel {
             .map_err(|_| KernelError::MissingTheorem { id: source })
     }
 
+    /// Copies a theorem over syntax shared by two exact checked prefixes.
+    ///
+    /// This is a proof transport, not an import: both kernels must descend
+    /// from the same nonempty checked prefix and carry exactly the same HOL
+    /// and ambient assumptions. Every literal in the source theorem must name
+    /// a row in that immutable prefix, so its proposition has the same syntax
+    /// and meaning in the destination. Private staging rows and proof caches
+    /// are deliberately not transported.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the theorem is absent, either kernel has no checked
+    /// prefix, the prefixes or assumptions differ, a theorem or shared
+    /// assumption mentions private syntax, or the destination theorem table
+    /// is full.
+    pub fn copy_prefix_theorem_from(
+        &mut self,
+        source: &Self,
+        theorem: ThmId,
+    ) -> Result<ThmId, KernelError> {
+        let Some((prefix, prefix_len)) = self.init_prefix else {
+            return Err(KernelError::InitPrefixMismatch);
+        };
+        if source.init_prefix != Some((prefix, prefix_len)) {
+            return Err(KernelError::InitPrefixMismatch);
+        }
+        if self.arena.imports() != source.arena.imports()
+            || !self.arena.axioms().eq(source.arena.axioms())
+            || !self.arena.context().eq(source.arena.context())
+            || self.arena.ambient_predicates() != source.arena.ambient_predicates()
+            || !self
+                .arena
+                .ambient_axioms()
+                .eq(source.arena.ambient_axioms())
+            || self.arena.ambient_context() != source.arena.ambient_context()
+            || self.arena.ambient_theorems() != source.arena.ambient_theorems()
+        {
+            return Err(KernelError::AssumptionsMismatch);
+        }
+        let in_prefix = |reference: Ref| {
+            usize::try_from(reference.get()).expect("positive i32 fits usize") <= prefix_len
+        };
+        for reference in self.arena.context() {
+            if !in_prefix(reference) {
+                return Err(KernelError::NonPrefixAssumption { reference });
+            }
+        }
+        for predicate in self.arena.ambient_predicates() {
+            if let crate::AmbPred::HolSort {
+                sort: reference, ..
+            } = *predicate
+                && !in_prefix(reference)
+            {
+                return Err(KernelError::NonPrefixAssumption { reference });
+            }
+        }
+        let source_theorem = source
+            .arena
+            .theorems()
+            .get(theorem)
+            .ok_or(KernelError::MissingTheorem { id: theorem })?;
+        for literal in source_theorem
+            .lhs
+            .rows()
+            .chain(source_theorem.rhs.rows())
+            .flatten()
+        {
+            let reference = reference(*literal);
+            if !in_prefix(reference) {
+                return Err(KernelError::NonPrefixTheorem { reference });
+            }
+        }
+        self.arena
+            .theorems_mut()
+            .insert(source_theorem.lhs.to_owned(), source_theorem.rhs.to_owned())
+            .map_err(|_| KernelError::TooManyTheorems)
+    }
+
     /// Removes one theorem. Removed slots are reused by later allocations.
     #[must_use]
     pub fn remove_theorem(&mut self, id: ThmId) -> bool {
@@ -2703,6 +2781,88 @@ mod tests {
         assert!(kernel.not_right(target, p).is_err());
         assert!(kernel.copy_theorem(target).is_err());
         assert_eq!(kernel.identity(q.negated()).unwrap(), target);
+    }
+
+    #[test]
+    fn checked_prefix_theorem_transport_omits_private_staging_state() {
+        let Fixture { kernel, p, .. } = fixture();
+        let prefix = kernel.into_checked_prefix();
+        let mut source = prefix.kernel();
+        let mut destination = prefix.kernel();
+        let theorem = source.identity(p).unwrap();
+
+        let copied = destination
+            .copy_prefix_theorem_from(&source, theorem)
+            .unwrap();
+
+        assert_eq!(
+            destination.require_thm(copied).unwrap(),
+            source.require_thm(theorem).unwrap()
+        );
+        assert_eq!(destination.arena().len(), prefix.len());
+    }
+
+    #[test]
+    fn checked_prefix_theorem_transport_rejects_changed_assumptions() {
+        let Fixture { kernel, p, .. } = fixture();
+        let prefix = kernel.into_checked_prefix();
+        let mut source = prefix.kernel();
+        let mut destination = prefix.kernel();
+        let theorem = source.identity(p).unwrap();
+        destination.add_context(reference(p)).unwrap();
+
+        assert!(matches!(
+            destination.copy_prefix_theorem_from(&source, theorem),
+            Err(KernelError::AssumptionsMismatch)
+        ));
+    }
+
+    #[test]
+    fn checked_prefix_theorem_transport_rejects_same_private_assumption_index() {
+        let Fixture { kernel, p, .. } = fixture();
+        let prefix = kernel.into_checked_prefix();
+        let mut source = prefix.kernel();
+        let mut destination = prefix.kernel();
+        let theorem = source.identity(p).unwrap();
+        let bool_ty = source.sort(reference(p)).unwrap();
+        let source_private = source.bool(bool_ty, true).unwrap();
+        let destination_private = destination.bool(bool_ty, false).unwrap();
+        assert_eq!(source_private, destination_private);
+        source.add_context(source_private).unwrap();
+        destination.add_context(destination_private).unwrap();
+
+        assert!(matches!(
+            destination.copy_prefix_theorem_from(&source, theorem),
+            Err(KernelError::NonPrefixAssumption { reference }) if reference == source_private
+        ));
+    }
+
+    #[test]
+    fn checked_prefix_theorem_transport_rejects_private_syntax() {
+        let Fixture { kernel, .. } = fixture();
+        let prefix = kernel.into_checked_prefix();
+        let mut source = prefix.kernel();
+        let mut destination = prefix.kernel();
+        let bool_ty = source.sort(Ref::new(3).unwrap()).unwrap();
+        let private = positive(source.tm_fv(3, bool_ty).unwrap());
+        let theorem = source.identity(private).unwrap();
+
+        assert!(matches!(
+            destination.copy_prefix_theorem_from(&source, theorem),
+            Err(KernelError::NonPrefixTheorem { reference }) if reference == super::reference(private)
+        ));
+    }
+
+    #[test]
+    fn checked_prefix_theorem_transport_requires_a_prefix() {
+        let Fixture { mut kernel, p, .. } = fixture();
+        let theorem = kernel.identity(p).unwrap();
+        let mut destination = Kernel::new();
+
+        assert!(matches!(
+            destination.copy_prefix_theorem_from(&kernel, theorem),
+            Err(KernelError::InitPrefixMismatch)
+        ));
     }
 
     #[test]

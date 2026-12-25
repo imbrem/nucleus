@@ -98,6 +98,14 @@ columns are valid and mean null for the omitted suffix. -/
 def Resident (dense : Dense) (column : Column Ref) : Prop :=
   ∀ position value, column[position]? = some (some value) → position < dense.defs.length
 
+/-- Any column whose stored prefix is no longer than the definition table is
+resident, independently of its cell contents. -/
+theorem Resident.of_length_le {dense : Dense} {column : Column Ref}
+    (length : column.length ≤ dense.defs.length) : dense.Resident column := by
+  intro position value found
+  obtain ⟨inside, _⟩ := List.getElem?_eq_some_iff.mp found
+  exact Nat.lt_of_lt_of_le inside length
+
 /-- Column residency is executable: only the finitely many stored cells need
 inspection, since every position beyond the list is definitionally null. -/
 instance Resident.instDecidable (dense : Dense) (column : Column Ref) :
