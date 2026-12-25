@@ -2691,6 +2691,30 @@ Cbor.textMapOfList, CborSyn.textMapOfList, CborSyn.mapOfList,
     FrozenInitCbor.cborNode2621,
     FrozenInitCbor.cborNode2622,
     FrozenInitCbor.cborNode2623,
+    FrozenInitCbor.cborNode2624,
+    FrozenInitCbor.cborNode2625,
+    FrozenInitCbor.cborNode2626,
+    FrozenInitCbor.cborNode2627,
+    FrozenInitCbor.cborNode2628,
+    FrozenInitCbor.cborNode2629,
+    FrozenInitCbor.cborNode2630,
+    FrozenInitCbor.cborNode2631,
+    FrozenInitCbor.cborNode2632,
+    FrozenInitCbor.cborNode2633,
+    FrozenInitCbor.cborNode2634,
+    FrozenInitCbor.cborNode2635,
+    FrozenInitCbor.cborNode2636,
+    FrozenInitCbor.cborNode2637,
+    FrozenInitCbor.cborNode2638,
+    FrozenInitCbor.cborNode2639,
+    FrozenInitCbor.cborNode2640,
+    FrozenInitCbor.cborNode2641,
+    FrozenInitCbor.cborNode2642,
+    FrozenInitCbor.cborNode2643,
+    FrozenInitCbor.cborNode2644,
+    FrozenInitCbor.cborNode2645,
+    FrozenInitCbor.cborNode2646,
+    FrozenInitCbor.cborNode2647,
     FrozenInitCbor.valueChunk0,
     FrozenInitCbor.valueChunk1,
     FrozenInitCbor.valueChunk2,
@@ -4009,6 +4033,18 @@ Cbor.textMapOfList, CborSyn.textMapOfList, CborSyn.mapOfList,
     FrozenInitCbor.valueChunk1315,
     FrozenInitCbor.valueChunk1316,
     FrozenInitCbor.valueChunk1317,
+    FrozenInitCbor.valueChunk1318,
+    FrozenInitCbor.valueChunk1319,
+    FrozenInitCbor.valueChunk1320,
+    FrozenInitCbor.valueChunk1321,
+    FrozenInitCbor.valueChunk1322,
+    FrozenInitCbor.valueChunk1323,
+    FrozenInitCbor.valueChunk1324,
+    FrozenInitCbor.valueChunk1325,
+    FrozenInitCbor.valueChunk1326,
+    FrozenInitCbor.valueChunk1327,
+    FrozenInitCbor.valueChunk1328,
+    FrozenInitCbor.valueChunk1329,
   ]
   all_goals set_option maxRecDepth 100000 in
 with_unfolding_all simp only [
@@ -4062,22 +4098,22 @@ These positions are semantic input to the source-independent certificate, not
 names recovered from the userspace dictionary. -/
 
 /-- The closed natural-number carrier. -/
-def naturalCarrier : Ref := ⟨433, by decide⟩
+def naturalCarrier : Ref := ⟨445, by decide⟩
 
 /-- The selected natural zero. -/
-def naturalZero : Ref := ⟨502, by decide⟩
+def naturalZero : Ref := ⟨514, by decide⟩
 
 /-- The selected natural successor. -/
-def naturalSuccessor : Ref := ⟨517, by decide⟩
+def naturalSuccessor : Ref := ⟨529, by decide⟩
 
 /-- The Boolean induction assertion. -/
-def naturalInduction : Ref := ⟨654, by decide⟩
+def naturalInduction : Ref := ⟨666, by decide⟩
 
 /-- The Boolean successor-injectivity assertion. -/
-def naturalSuccessorInjective : Ref := ⟨783, by decide⟩
+def naturalSuccessorInjective : Ref := ⟨795, by decide⟩
 
 /-- The Boolean zero/successor-separation assertion. -/
-def naturalZeroNeSuccessor : Ref := ⟨793, by decide⟩
+def naturalZeroNeSuccessor : Ref := ⟨805, by decide⟩
 
 /-- One-based serialized HOL theorem row proving natural induction. -/
 def naturalInductionTheoremRow : Nat := 1
